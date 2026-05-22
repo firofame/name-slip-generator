@@ -1,0 +1,6 @@
+{
+  "name": "Photo Name Slip",
+  "description": "An interactive web app to design, customize, and export high-resolution student photo name slips with custom info, image cropping, and 9.2x5.2cm print helper.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
