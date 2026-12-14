@@ -1,8 +1,14 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { CardDesignState, INITIAL_STATE } from './types';
 import EditorPanel from './components/EditorPanel';
+import DesignPanel from './components/DesignPanel';
 import ImageCropper from './components/ImageCropper';
+import PrintSheet from './components/PrintSheet';
 import { drawCardToCanvas } from './utils/canvasExporter';
+import { withPrintDpi } from './utils/imageDpi';
+import { SLIP, slipsPerA4Page } from './utils/printSpec';
+import { useCanvasFonts, ensureCanvasFonts } from './utils/fonts';
+import { buildExportFileName } from './utils/fileName';
 import { 
   Download, 
   Printer, 
@@ -22,7 +28,12 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportFormat, setExportFormat] = useState<'png' | 'jpeg'>('png');
   const [exportComplete, setExportComplete] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [printCopies, setPrintCopies] = useState(1);
+  const [printImageUrl, setPrintImageUrl] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fontsVersion = useCanvasFonts();
+  const { perPage } = slipsPerA4Page();
 
   // Synchronize image element loading whenever the photoUrl state changes
   useEffect(() => {
@@ -43,12 +54,30 @@ export default function App() {
     };
   }, [state.photoUrl]);
 
-  // Re-draw canvas whenever state elements or image assets finish loading
+  // Re-draw canvas whenever state, image assets or web fonts finish loading
   useEffect(() => {
     if (canvasRef.current) {
-      drawCardToCanvas(canvasRef.current, state, userImage);
+      drawCardToCanvas(canvasRef.current, state, userImage, { placeholderHint: true });
     }
-  }, [state, userImage]);
+  }, [state, userImage, fontsVersion]);
+
+  // Release the print image once it is replaced
+  useEffect(() => {
+    return () => {
+      if (printImageUrl) URL.revokeObjectURL(printImageUrl);
+    };
+  }, [printImageUrl]);
+
+  /** Renders the final artwork (no on-screen hints) to a DPI-tagged image blob. */
+  const renderFinalImage = async (format: 'png' | 'jpeg'): Promise<Blob> => {
+    await ensureCanvasFonts();
+    const canvas = document.createElement('canvas');
+    drawCardToCanvas(canvas, state, userImage, { placeholderHint: false });
+    const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mimeType, 0.95));
+    if (!blob) throw new Error('The browser could not encode the image.');
+    return withPrintDpi(blob, SLIP.dpi);
+  };
 
   const handleStateChange = (updatedFields: Partial<CardDesignState>) => {
     setState((prev) => ({
@@ -57,45 +86,40 @@ export default function App() {
     }));
   };
 
-  const handleExport = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
+  const handleExport = async () => {
     setIsExporting(true);
     setExportComplete(false);
+    setExportError(null);
+    try {
+      const blob = await renderFinalImage(exportFormat);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = buildExportFileName(state.studentName, state.cardType, exportFormat);
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setExportComplete(true);
+      setTimeout(() => setExportComplete(false), 4000);
+    } catch (err) {
+      console.error('Export creation failed:', err);
+      setExportError(err instanceof Error ? err.message : 'Export failed.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
-    // Dynamic timeout to simulate a rendering compilation cycle for beautiful UX feeling
-    setTimeout(() => {
-      try {
-        const mimeType = exportFormat === 'png' ? 'image/png' : 'image/jpeg';
-        const fileExtension = exportFormat === 'png' ? 'png' : 'jpg';
-        
-        // Clean high-res raster data download url
-        const downloadUrl = canvas.toDataURL(mimeType, 1.0);
-        
-        // Dynamic clean file naming schema standard
-        const sanitizedName = (state.studentName || 'Student_Card')
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9]/gi, '_');
-        const fileName = `${sanitizedName}_${state.cardType}_1086x614.${fileExtension}`;
-
-        const anchor = document.createElement('a');
-        anchor.href = downloadUrl;
-        anchor.download = fileName;
-        document.body.appendChild(anchor);
-        anchor.click();
-        document.body.removeChild(anchor);
-
-        setExportComplete(true);
-      } catch (err) {
-        console.error("Export creation failed:", err);
-      } finally {
-        setIsExporting(false);
-        // Clear success notification after delay
-        setTimeout(() => setExportComplete(false), 4000);
-      }
-    }, 1200);
+  const handlePrint = async () => {
+    setExportError(null);
+    try {
+      const blob = await renderFinalImage('png');
+      setPrintImageUrl(URL.createObjectURL(blob));
+      // PrintSheet calls window.print() once every slip image has decoded
+    } catch (err) {
+      console.error('Print preparation failed:', err);
+      setExportError(err instanceof Error ? err.message : 'Print failed.');
+    }
   };
 
   const resetAllFields = () => {
@@ -106,7 +130,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased custom-scrollbar selection:bg-sky-500 selection:text-white">
+    <>
+    <div className="print:hidden min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased custom-scrollbar selection:bg-sky-500 selection:text-white">
       {/* 1. APP HERO HEADER BRAND (No telemetry, no simulated container ports) */}
       <header className="border-b border-slate-800 bg-slate-950/70 backdrop-blur-md sticky top-0 z-40 transition-all">
         <div id="app_header_container" className="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -128,7 +153,7 @@ export default function App() {
             <button
               onClick={resetAllFields}
               type="button"
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 hover:border-slate-650 hover:scale-102 active:scale-98 transition-all"
+              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 hover:border-slate-600 hover:scale-[1.02] active:scale-[0.98] transition-all"
               title="Reset configuration template"
             >
               <RefreshCw size={12} />
@@ -149,8 +174,11 @@ export default function App() {
           {/* Photo Sifting Widget placed prominently */}
           <ImageCropper state={state} onChange={handleStateChange} />
           
-          {/* Form details and color themes controls */}
+          {/* Form details */}
           <EditorPanel state={state} onChange={handleStateChange} />
+
+          {/* Card type, theme and layout controls */}
+          <DesignPanel state={state} onChange={handleStateChange} />
         </section>
 
         {/* RIGHT COLUMN: Real-Time Theatre Preview & Print Settings (7/12 cols) */}
@@ -167,17 +195,21 @@ export default function App() {
               </div>
               <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-md px-2 py-0.5 text-[10px] text-slate-400 font-mono">
                 <Maximize2 size={10} className="text-sky-400" />
-                <span>Aspect Ratio ~ 1.768</span>
+                <span>Aspect Ratio ~ {(SLIP.widthPx / SLIP.heightPx).toFixed(3)}</span>
               </div>
             </div>
 
             {/* The canvas representing actual 300DPI physical dimensions scaled dynamically on screen */}
-            <div className="w-full aspect-[1.7683/1] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-800 relative group flex items-center justify-center max-w-[580px] lg:max-w-full">
+            <div className="w-full aspect-[1086/614] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-800 relative group flex items-center justify-center max-w-[580px] lg:max-w-full">
               <canvas
                 ref={canvasRef}
+                id="slip_preview_canvas"
+                width={SLIP.widthPx}
+                height={SLIP.heightPx}
+                role="img"
+                aria-label={`Name slip preview for ${state.studentName || 'unnamed student'}`}
                 style={{ width: '100%', height: '100%' }}
                 className="block select-none pointer-events-none transition-all outline-hidden object-contain"
-                title="Exact 1086x614 Image Blueprint"
               />
             </div>
 
@@ -202,7 +234,7 @@ export default function App() {
           {/* EXPORT OPTIONS CARD */}
           <div className="bg-slate-800/80 p-5 rounded-2xl border border-slate-700 shadow-xl space-y-4">
             <h3 className="text-sm font-semibold tracking-wide text-slate-200 flex items-center gap-1.5">
-              <Printer className="text-emerald-400 animate-bounce" size={16} /> DOWNLOAD & EXPORT CONFIGURATION
+              <Printer className="text-emerald-400" size={16} /> DOWNLOAD & EXPORT CONFIGURATION
             </h3>
 
             {/* Format Switcher */}
@@ -217,7 +249,7 @@ export default function App() {
                     onChange={() => setExportFormat('png')}
                     className="w-4 h-4 text-sky-500 bg-slate-900 border-slate-700 focus:ring-0 accent-sky-500"
                   />
-                  Vector PNG (Lossless - Recommended)
+                  PNG (Lossless - Recommended)
                 </label>
                 <label className="flex items-center gap-2 text-xs font-medium cursor-pointer text-slate-300 hover:text-white select-none">
                   <input
@@ -227,7 +259,7 @@ export default function App() {
                     onChange={() => setExportFormat('jpeg')}
                     className="w-4 h-4 text-sky-500 bg-slate-900 border-slate-700 focus:ring-0 accent-sky-500"
                   />
-                  Standard Jpeg (Smaller Size)
+                  JPEG (Smaller File)
                 </label>
               </div>
             </div>
@@ -241,35 +273,75 @@ export default function App() {
                 id="export_high_res_image"
                 className={`flex-1 py-3.5 px-6 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center gap-2 hover:scale-[1.01] active:scale-[0.99] transition-all shadow-lg ${
                   isExporting
-                    ? 'bg-slate-700 text-slate-400 cursor-not-allowed border border-slate-650'
+                    ? 'bg-slate-700 text-slate-400 cursor-not-allowed border border-slate-600'
                     : 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-emerald-500/10'
                 }`}
               >
                 {isExporting ? (
                   <>
                     <RefreshCw className="animate-spin" size={18} />
-                    Composing Pixels & Drawing Layer Guides...
+                    Preparing image...
                   </>
                 ) : (
                   <>
                     <Download size={18} />
-                    Compile & Download High-Res Image
+                    Download High-Res Image
                   </>
                 )}
               </button>
             </div>
 
+            {/* Direct print at exact physical size */}
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3 pt-1 border-t border-slate-700/60">
+              <div className="space-y-1">
+                <label htmlFor="print_copies" className="text-xs text-slate-400 font-mono block">COPIES ON A4 ({perPage} PER PAGE)</label>
+                <input
+                  id="print_copies"
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={printCopies}
+                  onChange={(e) => setPrintCopies(Math.max(1, Math.min(100, Math.floor(Number(e.target.value)) || 1)))}
+                  className="w-28 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-hidden focus:border-sky-500"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setPrintCopies(perPage)}
+                className="py-2 px-3 rounded-lg text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600"
+              >
+                Fill a sheet ({perPage})
+              </button>
+              <button
+                type="button"
+                id="print_slips"
+                onClick={handlePrint}
+                className="flex-1 py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-sky-600 hover:bg-sky-500 text-white"
+              >
+                <Printer size={16} /> Print at exact 9.2 × 5.2 cm
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              In the print dialog keep <strong className="text-slate-300">Scale: 100%</strong> / "Actual size" (not "Fit to page"). Dashed lines are cut guides.
+            </p>
+
+            {exportError && (
+              <div role="alert" className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-300 font-medium">
+                {exportError}
+              </div>
+            )}
+
             {/* Status alerts */}
             {exportComplete && (
-              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-400 font-medium flex items-center gap-2 animate-fadeIn">
+              <div role="status" className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-400 font-medium flex items-center gap-2 animate-fadeIn">
                 <CheckCircle2 size={16} />
-                <span>Success! Image exported at exactly 1086 × 614 px. Save are 100% locally complete.</span>
+                <span>Saved! {SLIP.widthPx} × {SLIP.heightPx} px tagged at {SLIP.dpi} DPI, so it opens at 9.2 × 5.2 cm in Word, Docs and photo printers.</span>
               </div>
             )}
           </div>
 
           {/* PRINT QUALITY & TROUBLESHOOTING GUIDE */}
-          <div className="bg-slate-900/60 p-6 rounded-2xl border border-slate-850 space-y-4">
+          <div className="bg-slate-900/60 p-6 rounded-2xl border border-slate-800 space-y-4">
             <h4 className="text-xs font-bold text-slate-300 tracking-widest uppercase flex items-center gap-1.5">
               <HelpCircle size={14} className="text-sky-400" /> Printing & Sizing Manual (9.2 × 5.2 cm)
             </h4>
@@ -281,7 +353,7 @@ export default function App() {
                 </p>
                 <ul className="list-disc pl-4 space-y-1 text-slate-400">
                   <li>Your desired print size of <strong className="text-slate-300">9.2 × 5.2 cm</strong> has an aspect ratio of approximately <strong className="text-emerald-400 font-mono">1.77</strong> <span className="text-slate-500">({`9.2 ÷ 5.2 ≈ 1.769`})</span>.</li>
-                  <li>Our template layout is designed with high precision for an identical match <span className="text-slate-500">({`1086 × 614 px ≈ 1.768`})</span>, meaning it will fit your physical size almost perfectly with less than 0.1% difference!</li>
+                  <li>Our template layout is designed with high precision for an identical match <span className="text-slate-500">({`1086 × 614 px ≈ 1.769`})</span>, meaning it will fit your physical size almost perfectly with less than 0.1% difference!</li>
                 </ul>
               </div>
 
@@ -291,7 +363,7 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="p-3 rounded-lg bg-slate-950/40 border border-slate-800/60">
                     <span className="font-mono text-[10px] text-sky-400 font-bold block mb-1">METHOD 1: WORD / GOOGLE DOCS</span>
-                    Insert the downloaded image, right-click it, choose <span className="text-slate-300">Size & Position</span> (or <span className="text-slate-300">Image Options</span>), and set the Width to <span className="text-slate-200 font-semibold">9.2 cm</span> and Height to <span className="text-slate-200 font-semibold">5.2 cm</span> (uncheck aspect ratio lock if needed for exact fit).
+                    Insert the downloaded image. It is tagged {SLIP.dpi} DPI, so it should already measure 9.2 × 5.2 cm. If not, right-click it, choose <span className="text-slate-300">Size & Position</span> (or <span className="text-slate-300">Image Options</span>), and set the Width to <span className="text-slate-200 font-semibold">9.2 cm</span> and Height to <span className="text-slate-200 font-semibold">5.2 cm</span> (uncheck aspect ratio lock if needed for exact fit).
                   </div>
                   <div className="p-3 rounded-lg bg-slate-950/40 border border-slate-800/60">
                     <span className="font-mono text-[10px] text-emerald-400 font-bold block mb-1">METHOD 2: CANVA / PHOTOSHOP</span>
@@ -324,5 +396,13 @@ export default function App() {
         </p>
       </footer>
     </div>
+    {printImageUrl && (
+      <PrintSheet
+        imageUrl={printImageUrl}
+        copies={printCopies}
+        onReady={() => window.print()}
+      />
+    )}
+    </>
   );
 }

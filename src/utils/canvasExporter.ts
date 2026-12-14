@@ -1,4 +1,11 @@
 import { CardDesignState } from '../types';
+import { SLIP } from './printSpec';
+import { fillFittedText } from './fitText';
+
+export interface DrawOptions {
+  /** Show the "NO PHOTO CHOSEN / UPLOAD" hint in an empty photo box. Off for exports and prints. */
+  placeholderHint?: boolean;
+}
 
 // Fast custom hash function for generating unique barcodes based on the ID value
 function drawBarcode(
@@ -13,30 +20,26 @@ function drawBarcode(
   ctx.save();
   ctx.fillStyle = darkColor;
   
-  // Barcode outline
-  const totalBars = 45;
-  const barWidth = width / totalBars;
-  
-  // Use a deterministic seed from the value
+  // Deterministic seed from the value
   let seed = 0;
   for (let i = 0; i < value.length; i++) {
     seed += value.charCodeAt(i) * (i + 1);
   }
-  
-  // Draw bars
+
+  // Alternate bars and spaces of 1-3 modules each (decorative, not a scannable symbology).
+  // Note: the old code used a signed modulo that produced zero-width modules and big blobs.
+  const moduleW = width / 95;
+  const barH = height - 15;
   let curX = x;
-  for (let i = 0; i < totalBars; i++) {
-    // Deterministic pseudo-random bar thickness
-    const pseudoRandom = Math.sin(seed + i) * 10000;
-    const isBar = (pseudoRandom - Math.floor(pseudoRandom)) > 0.4;
-    const multiplier = 1 + Math.floor((pseudoRandom * 3) % 2); // 1 or 2 units wide
-    
-    if (isBar && curX + barWidth * multiplier < x + width) {
-      ctx.fillRect(curX, y, barWidth * multiplier, height - 15);
-    }
-    curX += barWidth * multiplier;
+  for (let i = 0; curX < x + width; i++) {
+    const r = Math.sin(seed + i * 12.9898) * 43758.5453;
+    const frac = r - Math.floor(r); // always in [0, 1)
+    const modules = 1 + Math.floor(frac * 3);
+    const segW = Math.min(modules * moduleW, x + width - curX);
+    if (i % 2 === 0) ctx.fillRect(curX, y, segW, barH);
+    curX += segW;
   }
-  
+
   // Write the text under the barcode
   ctx.font = '13px "Fira Code", monospace';
   ctx.textAlign = 'center';
@@ -262,7 +265,8 @@ function drawUserPlaceholder(
   dy: number,
   dw: number,
   dh: number,
-  accentColor: string
+  accentColor: string,
+  showHint: boolean
 ) {
   ctx.save();
   
@@ -315,15 +319,26 @@ function drawUserPlaceholder(
   ctx.fill();
   ctx.stroke();
   
-  // Elegant camera upload plus icon
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 13px "Inter", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('NO PHOTO CHOSEN', cx, dy + dh - 32);
-  ctx.font = '11px "Fira Code", monospace';
-  ctx.fillText('CLICK TO UPLOAD', cx, dy + dh - 16);
+  // Upload hint (screen preview only; never printed)
+  if (showHint) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = 'bold 13px "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('NO PHOTO CHOSEN', cx, dy + dh - 32);
+    ctx.font = '11px "Fira Code", monospace';
+    ctx.fillText('UPLOAD ONE ON THE LEFT', cx, dy + dh - 16);
+  }
   
   ctx.restore();
+}
+
+/** "3 - Div A", "3", "Div A" or "" depending on which parts are filled in. */
+export function formatClassSection(classSection: string, divisionName: string): string {
+  const cls = classSection.trim();
+  const div = divisionName.trim();
+  if (cls && div) return `${cls} - Div ${div}`;
+  if (div) return `Div ${div}`;
+  return cls;
 }
 
 // Helper to draw playful hand-drawn flowers
@@ -413,19 +428,21 @@ function drawBuntingFlags(
 }
 
 /**
- * Main draw routine that paints the student label card onto an HTML5 Canvas of exactly 1086 x 614 pixels
+ * Main draw routine that paints the student label card onto an HTML5 Canvas of exactly
+ * SLIP.widthPx x SLIP.heightPx pixels (9.2 x 5.2 cm at 300 DPI).
  */
 export function drawCardToCanvas(
   canvas: HTMLCanvasElement,
   state: CardDesignState,
   userImage: HTMLImageElement | null,
-  onComplete?: () => void
+  options: DrawOptions = {}
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  const placeholderHint = options.placeholderHint ?? false;
 
-  const w = 1086;
-  const h = 614;
+  const w = SLIP.widthPx;
+  const h = SLIP.heightPx;
   
   // Force high res canvas settings
   canvas.width = w;
@@ -552,9 +569,9 @@ export function drawCardToCanvas(
     if (customTitle) {
       ctx.save();
       ctx.fillStyle = primaryColor;
-      ctx.font = `bold 28px "Space Grotesk", "Outfit", sans-serif`;
       ctx.textAlign = 'left';
-      ctx.fillText(customTitle.toUpperCase(), cardX + 45, cardY + 62);
+      fillFittedText(ctx, customTitle.toUpperCase(), cardX + 45, cardY + 62, cardW - 90, 28,
+        (s) => `bold ${s}px "Space Grotesk", "Outfit", sans-serif`);
       
       // Underline divider line for header
       ctx.strokeStyle = '#e2e8f0';
@@ -567,13 +584,20 @@ export function drawCardToCanvas(
     }
 
     // 6. Draw Fields with gorgeous handdrawn line dash system
-    let curY = cardY + 84;
-    const rowGap = 78;
+    // Leave room for the optional title header so rows never collide with its divider
+    let curY = customTitle ? cardY + 130 : cardY + 84;
+    const rowGap = customTitle ? 70 : 78;
     const textStartX = cardX + 45;
     const textEndX = cardX + cardW - 45;
 
     const labelFont = '700 24px "Space Grotesk", "Outfit", sans-serif';
-    const valueFont = '700 28px "Space Grotesk", "Outfit", "Comic Sans MS", cursive';
+    const valueFontFor = (size: number) => `700 ${size}px "Space Grotesk", "Outfit", "Comic Sans MS", cursive`;
+    const drawValue = (value: string, x: number, maxX: number) => {
+      ctx.save();
+      ctx.fillStyle = secondaryColor || '#dc2626';
+      fillFittedText(ctx, value, x, curY - 3, maxX - x - 4, 28, valueFontFor, 14);
+      ctx.restore();
+    };
 
     const drawDottedRow = (label: string, value: string) => {
       // Draw Label
@@ -594,12 +618,8 @@ export function drawCardToCanvas(
       ctx.stroke();
       ctx.restore();
 
-      // Value on top of dotted line
-      ctx.save();
-      ctx.fillStyle = secondaryColor || '#dc2626';
-      ctx.font = valueFont;
-      ctx.fillText(value, textStartX + firstLabelWidth + 20, curY - 3);
-      ctx.restore();
+      // Value on top of dotted line (shrunk to fit long names / school names)
+      drawValue(value, textStartX + firstLabelWidth + 20, textEndX);
 
       curY += rowGap;
     };
@@ -629,11 +649,7 @@ export function drawCardToCanvas(
       ctx.stroke();
       ctx.restore();
 
-      ctx.save();
-      ctx.fillStyle = secondaryColor || '#dc2626';
-      ctx.font = valueFont;
-      ctx.fillText(v1, textStartX + w1 + 15, curY - 3);
-      ctx.restore();
+      drawValue(v1, textStartX + w1 + 15, col2Start - 15);
 
       // ---- FIELD 2 (Div) ----
       ctx.fillStyle = '#1e293b';
@@ -651,11 +667,7 @@ export function drawCardToCanvas(
       ctx.stroke();
       ctx.restore();
 
-      ctx.save();
-      ctx.fillStyle = secondaryColor || '#dc2626';
-      ctx.font = valueFont;
-      ctx.fillText(v2, col2Start + w2 + 15, curY - 3);
-      ctx.restore();
+      drawValue(v2, col2Start + w2 + 15, col3Start - 15);
 
       // ---- FIELD 3 (Roll no) ----
       ctx.fillStyle = '#1e293b';
@@ -673,28 +685,26 @@ export function drawCardToCanvas(
       ctx.stroke();
       ctx.restore();
 
-      ctx.save();
-      ctx.fillStyle = secondaryColor || '#dc2626';
-      ctx.font = valueFont;
-      ctx.fillText(v3, col3Start + w3 + 15, curY - 3);
-      ctx.restore();
+      drawValue(v3, col3Start + w3 + 15, textEndX);
 
       curY += rowGap;
     };
 
     // Render Playful text lines
-    drawDottedRow("Name :", studentName || 'Arvind Kumar');
-    drawThreeDottedRow("Class :", classSection || '3', "Div :", divisionName || 'A', "Roll no :", rollNo || '');
-    drawDottedRow("Subject :", subject || '');
-    drawDottedRow("School :", schoolName || 'Marion Villa Convent ISC School');
+    // Empty fields stay blank so they can be filled in by hand after printing
+    ctx.textAlign = 'left';
+    drawDottedRow("Name :", studentName.trim());
+    drawThreeDottedRow("Class :", classSection.trim(), "Div :", divisionName.trim(), "Roll no :", rollNo.trim());
+    drawDottedRow("Subject :", subject.trim());
+    drawDottedRow("School :", schoolName.trim());
 
     // 7. Optional barcode or signature on bottom
     if (showBarcode) {
-      drawBarcode(ctx, cardX + 45, h - 110, 240, 40, barcodeValue || 'STU-12', '#1e293b');
+      drawBarcode(ctx, cardX + 45, cardY + cardH + 12, 240, 40, barcodeValue || 'STU-12', '#1e293b');
     }
     if (showSignatureLine) {
       const sigX = cardX + cardW - 245;
-      const sigY = h - 120;
+      const sigY = cardY + cardH + 4;
       ctx.save();
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 1.5;
@@ -740,7 +750,7 @@ export function drawCardToCanvas(
       ctx.scale(photoZoom, photoZoom);
       ctx.drawImage(userImage, -baseW / 2, -baseH / 2, baseW, baseH);
     } else {
-      drawUserPlaceholder(ctx, pX + 3, pY + 3, pW - 6, pH - 6, primaryColor);
+      drawUserPlaceholder(ctx, pX + 3, pY + 3, pW - 6, pH - 6, primaryColor, placeholderHint);
     }
     ctx.restore();
 
@@ -853,9 +863,10 @@ export function drawCardToCanvas(
 
     // Draw school name
     ctx.fillStyle = primaryColor;
-    ctx.font = `bold 24px ${fontFam}`;
     ctx.textAlign = 'left';
-    ctx.fillText((schoolName || 'Marion Villa Convent ISC School').toUpperCase(), schoolHeaderX, 86);
+    const headerRight = customTitle ? w - 255 : w - 60;
+    fillFittedText(ctx, schoolName.trim().toUpperCase(), schoolHeaderX, 86, headerRight - schoolHeaderX, 24,
+      (s) => `bold ${s}px ${fontFam}`, 12);
 
     // Draw division line
     ctx.strokeStyle = secondaryColor;
@@ -873,9 +884,8 @@ export function drawCardToCanvas(
       ctx.fill();
 
       ctx.fillStyle = backgroundColor;
-      ctx.font = 'bold 12px "Fira Code", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(customTitle.toUpperCase(), w - 150, 81);
+      fillFittedText(ctx, customTitle.toUpperCase(), w - 150, 81, 160, 12, (s) => `bold ${s}px "Fira Code", monospace`, 8);
     }
     ctx.restore();
 
@@ -890,49 +900,44 @@ export function drawCardToCanvas(
       ctx.fillText(label.toUpperCase(), textStartX, itemY);
 
       ctx.fillStyle = primaryColor;
-      ctx.font = `bold ${customSize}px ${fontFam}`;
-      ctx.fillText(val, textStartX, itemY + 28);
+      fillFittedText(ctx, val, textStartX, itemY + 28, textWidthLimit, customSize, (s) => `bold ${s}px ${fontFam}`);
       
       itemY += lineSpacing;
     };
 
     if (cardType === 'book-label') {
-      drawField('subject / book title', subject || '', 30);
-      drawField('student name', studentName || 'NOT PRE-ASSIGNED');
-      drawField('class & section', `${classSection || 'N/A'} - Div ${divisionName || 'A'}`);
+      drawField('subject / book title', subject.trim(), 30);
+      drawField('student name', studentName.trim());
+      drawField('class & section', formatClassSection(classSection, divisionName));
       
       // Roll inline
       ctx.fillStyle = primaryColor + '99';
       ctx.font = 'bold 12px "Fira Code", monospace';
       ctx.fillText('ROLL NUMBER', textStartX, itemY);
       ctx.fillStyle = primaryColor;
-      ctx.font = `bold 24px ${fontFam}`;
-      ctx.fillText(rollNo || '', textStartX, itemY + 26);
+      fillFittedText(ctx, rollNo.trim(), textStartX, itemY + 26, 165, 24, (s) => `bold ${s}px ${fontFam}`);
 
       ctx.fillStyle = primaryColor + '99';
       ctx.font = 'bold 12px "Fira Code", monospace';
       ctx.fillText('SCHOOL', textStartX + 180, itemY);
       ctx.fillStyle = primaryColor;
-      ctx.font = `bold 24px ${fontFam}`;
-      ctx.fillText(schoolName || 'Marion Villa Convent ISC School', textStartX + 180, itemY + 26);
+      fillFittedText(ctx, schoolName.trim(), textStartX + 180, itemY + 26, textWidthLimit - 180, 24, (s) => `bold ${s}px ${fontFam}`, 12);
 
     } else {
-      drawField('student name', studentName || 'NOT ASSIGNED', 32);
-      drawField('class & section', `${classSection || 'N/A'} - Div ${divisionName || 'A'}`);
+      drawField('student name', studentName.trim(), 32);
+      drawField('class & section', formatClassSection(classSection, divisionName));
       
       ctx.fillStyle = primaryColor + '99';
       ctx.font = 'bold 12px "Fira Code", monospace';
       ctx.fillText('ROLL NUMBER', textStartX, itemY);
       ctx.fillStyle = primaryColor;
-      ctx.font = `bold 24px ${fontFam}`;
-      ctx.fillText(rollNo || '', textStartX, itemY + 26);
+      fillFittedText(ctx, rollNo.trim(), textStartX, itemY + 26, 165, 24, (s) => `bold ${s}px ${fontFam}`);
 
       ctx.fillStyle = primaryColor + '99';
       ctx.font = 'bold 12px "Fira Code", monospace';
       ctx.fillText('PRIMARY SUBJECT', textStartX + 180, itemY);
       ctx.fillStyle = primaryColor;
-      ctx.font = `bold 24px ${fontFam}`;
-      ctx.fillText(subject || '', textStartX + 180, itemY + 26);
+      fillFittedText(ctx, subject.trim(), textStartX + 180, itemY + 26, textWidthLimit - 180, 24, (s) => `bold ${s}px ${fontFam}`, 12);
     }
     ctx.restore();
 
@@ -1003,7 +1008,7 @@ export function drawCardToCanvas(
       ctx.scale(photoZoom, photoZoom);
       ctx.drawImage(userImage, -baseW / 2, -baseH / 2, baseW, baseH);
     } else {
-      drawUserPlaceholder(ctx, pX + 3, pY + 3, pW - 6, pH - 6, primaryColor);
+      drawUserPlaceholder(ctx, pX + 3, pY + 3, pW - 6, pH - 6, primaryColor, placeholderHint);
     }
     ctx.restore();
 
@@ -1028,8 +1033,4 @@ export function drawCardToCanvas(
     }
   }
 
-  // Trigger completion callback
-  if (onComplete) {
-    onComplete();
-  }
 }
