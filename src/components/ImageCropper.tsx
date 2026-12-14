@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { CardDesignState } from '../types';
-import { Upload, RotateCw, Move, RefreshCw, UserCheck, ShieldAlert } from 'lucide-react';
+import { Upload, RotateCw, Move, RefreshCw, UserCheck } from 'lucide-react';
+import { ACCEPTED_PHOTO_TYPES, validatePhotoFile } from '../utils/photoFile';
 
 interface ImageCropperProps {
   state: CardDesignState;
@@ -34,7 +35,7 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [dragOffsetStart, setDragOffsetStart] = useState({ x: 0, y: 0 });
-  const [imageObject, setImageObject] = useState<HTMLImageElement | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 210, height: 280 });
 
   const pW = state.designStyle === 'playful-doodle' ? 255 : 260;
@@ -63,24 +64,16 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
     }
   }, [pW, pH]);
 
-  // Load image object whenever photoUrl resets or updates
-  useEffect(() => {
-    if (!state.photoUrl) {
-      setImageObject(null);
-      return;
-    }
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = state.photoUrl;
-    img.onload = () => {
-      setImageObject(img);
-    };
-  }, [state.photoUrl]);
-
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset so choosing the same file again still fires onChange
+    e.target.value = '';
     if (file) {
+      const problem = validatePhotoFile(file);
+      setUploadError(problem);
+      if (problem) return;
       const reader = new FileReader();
+      reader.onerror = () => setUploadError('Could not read that file. Please try another photo.');
       reader.onload = (event) => {
         if (event.target?.result) {
           onChange({
@@ -209,7 +202,9 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
           type="file"
           ref={fileInputRef}
           onChange={handleFileChange}
-          accept="image/png, image/jpeg, image/jpg"
+          accept={ACCEPTED_PHOTO_TYPES.join(',')}
+          aria-label="Upload student photo"
+          data-testid="photo_input"
           className="hidden"
         />
 
@@ -247,10 +242,16 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
               <Upload size={20} />
             </div>
             <span className="text-xs font-semibold">Upload Student Photo</span>
-            <span className="text-[9px] text-slate-500 mt-1 uppercase font-mono">PNG / JPG up to 10MB</span>
+            <span className="text-[9px] text-slate-500 mt-1 uppercase font-mono">PNG / JPG / WEBP up to 10MB</span>
           </button>
         )}
       </div>
+
+      {uploadError && (
+        <p role="alert" className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg p-2 text-center">
+          {uploadError}
+        </p>
+      )}
 
       {/* Upload & Crop Adjuster Bar */}
       {state.photoUrl && (
@@ -263,6 +264,7 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
             </div>
             <input
               type="range"
+              aria-label="Photo zoom"
               min="1.0"
               max="5.0"
               step="0.05"
@@ -277,7 +279,7 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
             <button
               onClick={rotatePhoto}
               type="button"
-              className="flex items-center justify-center gap-1 text-[11px] font-semibold py-2 px-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-lg hover:scale-102 active:scale-98 transition-all"
+              className="flex items-center justify-center gap-1 text-[11px] font-semibold py-2 px-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-lg hover:scale-[1.02] active:scale-[0.98] transition-all"
               title="Rotate Image 90 Degrees"
             >
               <RotateCw size={13} className="text-amber-400" /> Rotate 90°
@@ -285,7 +287,7 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
             <button
               onClick={resetCropper}
               type="button"
-              className="flex items-center justify-center gap-1 text-[11px] font-semibold py-2 px-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-lg hover:scale-102 active:scale-98 transition-all"
+              className="flex items-center justify-center gap-1 text-[11px] font-semibold py-2 px-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded-lg hover:scale-[1.02] active:scale-[0.98] transition-all"
               title="Reset Position and Zoom"
             >
               <RefreshCw size={13} className="text-emerald-400" /> Reset Adjusts
@@ -293,7 +295,7 @@ export default function ImageCropper({ state, onChange }: ImageCropperProps) {
             <button
               onClick={triggerUploadClick}
               type="button"
-              className="flex items-center justify-center gap-1 text-[11px] font-semibold py-2 px-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg hover:shadow-lg hover:scale-102 active:scale-98 transition-all"
+              className="flex items-center justify-center gap-1 text-[11px] font-semibold py-2 px-1 bg-sky-600 hover:bg-sky-500 text-white rounded-lg hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all"
             >
               <Upload size={13} /> Replace File
             </button>

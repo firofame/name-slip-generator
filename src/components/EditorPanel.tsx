@@ -10,7 +10,7 @@ interface EditorPanelProps {
 }
 
 export default function EditorPanel({ state, onChange }: EditorPanelProps) {
-  const updateField = (key: keyof CardDesignState, value: any) => {
+  const updateField = <K extends keyof CardDesignState>(key: K, value: CardDesignState[K]) => {
     onChange({ [key]: value });
   };
 
@@ -25,13 +25,14 @@ export default function EditorPanel({ state, onChange }: EditorPanelProps) {
 
         {/* Student Name */}
         <div className="space-y-1">
-          <label className="text-xs text-slate-400 font-mono uppercase">Student Name</label>
+          <label htmlFor="student_name" className="text-xs text-slate-400 font-mono uppercase">Student Name</label>
           <input
+            id="student_name"
             type="text"
             value={state.studentName}
-            maxLength={28}
+            maxLength={40}
             onChange={(e) => updateField('studentName', e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-150 focus:outline-hidden focus:border-sky-500 font-medium transition-colors"
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-hidden focus:border-sky-500 font-medium transition-colors"
             placeholder="e.g. Johnathan Doe"
           />
         </div>
@@ -40,39 +41,42 @@ export default function EditorPanel({ state, onChange }: EditorPanelProps) {
         <div className="grid grid-cols-3 gap-2">
           {/* Class */}
           <div className="space-y-1">
-            <label className="text-[10px] text-slate-400 font-mono uppercase">Class/Grade</label>
+            <label htmlFor="class_section" className="text-[10px] text-slate-400 font-mono uppercase">Class/Grade</label>
             <input
+              id="class_section"
               type="text"
               value={state.classSection}
               maxLength={12}
               onChange={(e) => updateField('classSection', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-150 focus:outline-hidden focus:border-sky-500 transition-colors font-medium"
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-sky-500 transition-colors font-medium"
               placeholder="e.g. 3"
             />
           </div>
 
           {/* Division / Sec */}
           <div className="space-y-1">
-            <label className="text-[10px] text-slate-400 font-mono uppercase font-medium">Division/Sec</label>
+            <label htmlFor="division_name" className="text-[10px] text-slate-400 font-mono uppercase font-medium">Division/Sec</label>
             <input
+              id="division_name"
               type="text"
               value={state.divisionName}
               maxLength={12}
               onChange={(e) => updateField('divisionName', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-150 focus:outline-hidden focus:border-sky-500 transition-colors font-medium"
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-sky-500 transition-colors font-medium"
               placeholder="e.g. A"
             />
           </div>
 
           {/* Roll No */}
           <div className="space-y-1">
-            <label className="text-[10px] text-slate-400 font-mono uppercase">Roll No</label>
+            <label htmlFor="roll_no" className="text-[10px] text-slate-400 font-mono uppercase">Roll No</label>
             <input
+              id="roll_no"
               type="text"
               value={state.rollNo}
               maxLength={12}
               onChange={(e) => updateField('rollNo', e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-150 focus:outline-hidden focus:border-sky-500 transition-colors font-medium"
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-hidden focus:border-sky-500 transition-colors font-medium"
               placeholder="e.g. 12"
             />
           </div>
@@ -80,28 +84,30 @@ export default function EditorPanel({ state, onChange }: EditorPanelProps) {
 
         {/* Subject/Activity */}
         <div className="space-y-1">
-          <label className="text-xs text-slate-400 font-mono uppercase">
+          <label htmlFor="subject" className="text-xs text-slate-400 font-mono uppercase">
             {state.cardType === 'book-label' ? 'Subject / Book Title' : 'Primary Subject / Department'}
           </label>
           <input
+            id="subject"
             type="text"
             value={state.subject}
-            maxLength={32}
+            maxLength={48}
             onChange={(e) => updateField('subject', e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-150 focus:outline-hidden focus:border-sky-500 transition-colors"
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-hidden focus:border-sky-500 transition-colors"
             placeholder="e.g. Advanced Chemistry Lab"
           />
         </div>
 
         {/* School Name */}
         <div className="space-y-1">
-          <label className="text-xs text-slate-450 font-mono uppercase">School Name</label>
+          <label htmlFor="school_name" className="text-xs text-slate-400 font-mono uppercase">School Name</label>
           <input
+            id="school_name"
             type="text"
             value={state.schoolName}
-            maxLength={35}
+            maxLength={60}
             onChange={(e) => updateField('schoolName', e.target.value)}
-            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-150 focus:outline-hidden focus:border-sky-500 font-medium transition-colors"
+            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-hidden focus:border-sky-500 font-medium transition-colors"
             placeholder="e.g. Marion Villa Convent ISC School"
           />
         </div>

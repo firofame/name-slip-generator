@@ -26,3 +26,47 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2);
 }
+
+/* ------------------------------------------------------------------ */
+/* Print sheet: exact-size slips on A4. Hidden on screen.              */
+/* Margin and gap must match SHEET_MARGIN_MM / SLIP_GAP_MM.            */
+/* ------------------------------------------------------------------ */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    margin: 0;
+  }
+  .print-sheet {
+    display: block;
+  }
+  .print-page {
+    display: grid;
+    gap: 4mm;
+    justify-content: start;
+    align-content: start;
+    break-after: page;
+  }
+  .print-page:last-child {
+    break-after: auto;
+  }
+  .print-slip {
+    display: block;
+    max-width: none;
+    outline: 0.2mm dashed #9ca3af;
+    outline-offset: 1mm;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
