@@ -95,7 +95,7 @@ export default function DesignPanel({ state, onChange }: DesignPanelProps) {
         <span className={labelCls}>Photo position</span>
         <Segmented<LayoutOrientation>
           name="Photo position"
-          value={state.layout === 'top-photo' ? 'left-photo' : state.layout}
+          value={state.layout}
           options={layoutOptions}
           onSelect={(layout) => onChange({ layout })}
         />

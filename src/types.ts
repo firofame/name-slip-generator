@@ -1,7 +1,7 @@
 export type FontStyle = 'sans' | 'serif' | 'display' | 'mono' | 'playful';
 export type CardType = 'id-card' | 'book-label';
 export type BackgroundPattern = 'gradient' | 'solid' | 'dots' | 'grid' | 'stripes' | 'doodle';
-export type LayoutOrientation = 'left-photo' | 'right-photo' | 'top-photo';
+export type LayoutOrientation = 'left-photo' | 'right-photo';
 export type DesignStyle = 'professional' | 'playful-doodle';
 
 export interface CardDesignState {
@@ -27,7 +27,6 @@ export interface CardDesignState {
   showBarcode: boolean;
   showSignatureLine: boolean;
   barcodeValue: string; // e.g. "STUD-10294"
-  badgeIcon: 'edu' | 'science' | 'creative' | 'sports' | 'tech' | 'none';
   customTitle: string; // e.g. "STUDENT ID" or "LAB MANUAL LABEL"
   
   // Photo crop state
@@ -56,7 +55,6 @@ export const INITIAL_STATE: CardDesignState = {
   showBarcode: false,
   showSignatureLine: false,
   barcodeValue: '2026-STU-12',
-  badgeIcon: 'none',
   customTitle: '',
   photoUrl: null,
   photoRotate: 0,
@@ -111,11 +109,4 @@ export const THEMES = [
     fontStyle: 'playful' as FontStyle,
     designStyle: 'playful-doodle' as DesignStyle,
   }
-];
-
-export const AVATAR_PRESETS = [
-  { name: 'Casual Academic (Male)', path: 'avatar_male' },
-  { name: 'Casual Academic (Female)', path: 'avatar_female' },
-  { name: 'Technical (Developer)', path: 'avatar_tech' },
-  { name: 'Retro Scholar', path: 'avatar_retro' }
 ];
