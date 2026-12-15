@@ -52,7 +52,7 @@ npm run preview   # Preview the production build
 npm run lint      # Type-check with tsc (no emit)
 npm test          # Unit tests (Vitest): DPI metadata, print maths, text fitting
 npm run test:e2e  # Playwright: UI, downloads (size + DPI) and print-preview checks
-npm run clean     # Remove dist/, test output and any stale server.js
+npm run clean     # Remove dist/ and test output
 ```
 
 First-time Playwright setup:

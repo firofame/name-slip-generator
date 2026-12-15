@@ -8,26 +8,6 @@ interface ImageCropperProps {
   onChange: (updatedFields: Partial<CardDesignState>) => void;
 }
 
-// Built-in sample student portrait illustrations encoded in base64 SVGs to ensure immediate zero-dependency usability!
-const BUILTIN_AVATARS = [
-  {
-    name: 'Student 1',
-    url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><rect width="100" height="100" fill="%23e0f2fe"/><circle cx="50" cy="38" r="18" fill="%23fdba74"/><path d="M50 16 C48 12, 38 10, 36 16 C34 22, 38 24, 50 24 C62 24, 66 22, 64 16 C62 10, 52 12, 50 16" fill="%2378350f"/><path d="M50 56 C26 56, 16 74, 16 90 L84 90 C84 74, 74 56, 50 56 Z" fill="%230284c7"/><circle cx="44" cy="36" r="2" fill="%231e293b"/><circle cx="56" cy="36" r="2" fill="%231e293b"/><path d="M46 46 Q50 49 54 46" stroke="%231e293b" stroke-width="1.5" fill="none"/></svg>'
-  },
-  {
-    name: 'Student 2',
-    url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><rect width="100" height="100" fill="%23fef3c7"/><circle cx="50" cy="38" r="18" fill="%23fbcfe8"/><path d="M50 14 C42 12, 32 15, 32 24 C32 32, 40 38, 50 36 C60 38, 68 32, 68 24 C68 15, 58 12, 50 14" fill="%231e1b4b"/><path d="M50 56 C26 56, 16 74, 16 90 L84 90 C84 74, 74 56, 50 56 Z" fill="%23db2777"/><circle cx="44" cy="36" r="2" fill="%231e293b"/><circle cx="56" cy="36" r="2" fill="%231e293b"/><path d="M45 45 Q50 48 55 45" stroke="%231e293b" stroke-width="1.5" fill="none"/></svg>'
-  },
-  {
-    name: 'Developer',
-    url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><rect width="100" height="100" fill="%23ecfdf5"/><circle cx="50" cy="38" r="18" fill="%23ffedd5"/><path d="M30 38 C30 25, 40 20, 50 20 C60 20, 70 25, 70 38 L30 38" fill="%23111827"/><rect x="28" y="32" width="44" height="6" rx="3" fill="%23111827"/><path d="M50 56 C26 56, 16 74, 16 90 L84 90 C84 74, 74 56, 50 56 Z" fill="%23059669"/><rect x="36" y="34" width="10" height="6" fill="%23111827"/><rect x="54" y="34" width="10" height="6" fill="%23111827"/><line x1="46" y1="37" x2="54" y2="37" stroke="%23111827" stroke-width="2"/><path d="M47 46 Q50 49 53 46" stroke="%23111827" stroke-width="1.5" fill="none"/></svg>'
-  },
-  {
-    name: 'Tech Scholar',
-    url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><rect width="100" height="100" fill="%23f3e8ff"/><circle cx="50" cy="38" r="18" fill="%23fdedd5"/><path d="M50 16 L65 30 L35 30 Z" fill="%23ca8a04"/><path d="M50 56 C26 56, 16 74, 16 90 L84 90 C84 74, 74 56, 50 56 Z" fill="%237c3aed"/><circle cx="44" cy="36" r="2.5" fill="%231e293b"/><circle cx="56" cy="36" r="2.5" fill="%231e293b"/><path d="M46 45 Q50 48 54 45" stroke="%231e293b" stroke-width="2" fill="none"/></svg>'
-  }
-];
-
 export default function ImageCropper({ state, onChange }: ImageCropperProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);

@@ -97,13 +97,12 @@ function drawCursiveSignature(
   ctx.restore();
 }
 
-// Function to draw vector badges
-function drawVectorBadge(
+// Draw the graduation crest used as a watermark
+function drawCrest(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   size: number,
-  type: string,
   color: string
 ) {
   ctx.save();
@@ -117,144 +116,39 @@ function drawVectorBadge(
   const cx = x + hSize;
   const cy = y + hSize;
 
-  if (type === 'edu') {
-    // Draw graduation cap and star
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - hSize + 5); // Diamond top
-    ctx.lineTo(cx + hSize - 2, cy - hSize + 15);
-    ctx.lineTo(cx, cy - hSize + 25);
-    ctx.lineTo(cx - hSize + 2, cy - hSize + 15);
-    ctx.closePath();
-    ctx.fill();
-    
-    // Cap base
-    ctx.beginPath();
-    ctx.moveTo(cx - hSize + 10, cy - hSize + 20);
-    ctx.quadraticCurveTo(cx, cy - hSize + 30, cx + hSize - 10, cy - hSize + 20);
-    ctx.lineTo(cx + hSize - 10, cy);
-    ctx.quadraticCurveTo(cx, cy + 8, cx - hSize + 10, cy);
-    ctx.closePath();
-    ctx.stroke();
-
-    // Shield outline
-    ctx.beginPath();
-    ctx.moveTo(cx - hSize, cy);
-    ctx.lineTo(cx + hSize, cy);
-    ctx.quadraticCurveTo(cx + hSize, cy + hSize - 5, cx, cy + hSize);
-    ctx.quadraticCurveTo(cx - hSize, cy + hSize - 5, cx - hSize, cy);
-    ctx.closePath();
-    ctx.stroke();
-    
-    // Star inside shield
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(cx, cy + 15, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-  } else if (type === 'science') {
-    // Atom Orbit lines
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, hSize, hSize / 3, Math.PI / 4, 0, Math.PI * 2);
-    ctx.stroke();
-    
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, hSize, hSize / 3, -Math.PI / 4, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, hSize, hSize / 3, Math.PI / 2, 0, Math.PI * 2);
-    ctx.stroke();
-    
-    // Central Nucleus
-    ctx.beginPath();
-    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Electrons
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(1) * 15, cy + Math.sin(1) * 8, 3, 0, Math.PI * 2);
-    ctx.arc(cx - Math.cos(2) * 15, cy + Math.sin(2) * 11, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-  } else if (type === 'creative') {
-    // Paint Palette
-    ctx.beginPath();
-    ctx.arc(cx - 2, cy - 2, hSize - 4, 0.1 * Math.PI, 1.8 * Math.PI);
-    ctx.quadraticCurveTo(cx - 15, cy - 8, cx - 10, cy + 10);
-    ctx.closePath();
-    ctx.stroke();
-    
-    // Color blobs
-    ctx.beginPath();
-    ctx.arc(cx - 8, cy - 10, 3, 0, Math.PI * 2);
-    ctx.arc(cx + 4, cy - 12, 3, 0, Math.PI * 2);
-    ctx.arc(cx + 10, cy, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Brush
-    ctx.beginPath();
-    ctx.moveTo(cx - 12, cy + 12);
-    ctx.lineTo(cx + 12, cy - 12);
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    
-    ctx.beginPath();
-    ctx.arc(cx + 12, cy - 12, 4, 0, Math.PI * 2);
-    ctx.fill();
-
-  } else if (type === 'sports') {
-    // Winged Shield
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - hSize + 4);
-    ctx.lineTo(cx + hSize - 2, cy - hSize + 4);
-    ctx.lineTo(cx + hSize - 4, cy + 2);
-    ctx.quadraticCurveTo(cx + hSize - 4, cy + hSize - 2, cx, cy + hSize);
-    ctx.quadraticCurveTo(cx - hSize + 4, cy + hSize - 2, cx - hSize + 4, cy + 2);
-    ctx.lineTo(cx - hSize + 2, cy - hSize + 4);
-    ctx.closePath();
-    ctx.stroke();
-
-    // Center Stripes
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy - hSize + 10);
-    ctx.lineTo(cx - 4, cy + hSize - 10);
-    ctx.moveTo(cx, cy - hSize + 10);
-    ctx.lineTo(cx, cy + hSize - 10);
-    ctx.moveTo(cx + 8, cy - hSize + 10);
-    ctx.lineTo(cx + 4, cy + hSize - 10);
-    ctx.stroke();
-
-  } else if (type === 'tech') {
-    // Code brackets hexagons
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const angle = (i * Math.PI) / 3;
-      const rx = cx + Math.cos(angle) * (hSize - 2);
-      const ry = cy + Math.sin(angle) * (hSize - 2);
-      if (i === 0) ctx.moveTo(rx, ry);
-      else ctx.lineTo(rx, ry);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    
-    // Code < > brackets
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy - 6);
-    ctx.lineTo(cx - 14, cy);
-    ctx.lineTo(cx - 8, cy + 6);
-    
-    ctx.moveTo(cx + 8, cy - 6);
-    ctx.lineTo(cx + 14, cy);
-    ctx.lineTo(cx + 8, cy + 6);
-    ctx.stroke();
-
-    // Slash
-    ctx.beginPath();
-    ctx.moveTo(cx + 3, cy - 8);
-    ctx.lineTo(cx - 3, cy + 8);
-    ctx.stroke();
-  }
+  // Draw graduation cap and star
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - hSize + 5); // Diamond top
+  ctx.lineTo(cx + hSize - 2, cy - hSize + 15);
+  ctx.lineTo(cx, cy - hSize + 25);
+  ctx.lineTo(cx - hSize + 2, cy - hSize + 15);
+  ctx.closePath();
+  ctx.fill();
   
+  // Cap base
+  ctx.beginPath();
+  ctx.moveTo(cx - hSize + 10, cy - hSize + 20);
+  ctx.quadraticCurveTo(cx, cy - hSize + 30, cx + hSize - 10, cy - hSize + 20);
+  ctx.lineTo(cx + hSize - 10, cy);
+  ctx.quadraticCurveTo(cx, cy + 8, cx - hSize + 10, cy);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Shield outline
+  ctx.beginPath();
+  ctx.moveTo(cx - hSize, cy);
+  ctx.lineTo(cx + hSize, cy);
+  ctx.quadraticCurveTo(cx + hSize, cy + hSize - 5, cx, cy + hSize);
+  ctx.quadraticCurveTo(cx - hSize, cy + hSize - 5, cx - hSize, cy);
+  ctx.closePath();
+  ctx.stroke();
+  
+  // Star inside shield
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, cy + 15, 6, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }
 
@@ -469,7 +363,6 @@ export function drawCardToCanvas(
     showBarcode,
     showSignatureLine,
     barcodeValue,
-    badgeIcon,
     customTitle,
     photoRotate,
     photoZoom,
@@ -810,7 +703,7 @@ export function drawCardToCanvas(
 
     // 3. Draw Watermark Large Crest Silhouette in the center at low opacity
     ctx.save();
-    drawVectorBadge(ctx, w / 2 - 130, h / 2 - 130, 260, badgeIcon !== 'none' ? badgeIcon : 'edu', primaryColor + '04');
+    drawCrest(ctx, w / 2 - 130, h / 2 - 130, 260, primaryColor + '04');
     ctx.restore();
 
     // 4. Set Typography Font Families mapping
@@ -825,7 +718,7 @@ export function drawCardToCanvas(
 
     // 5. Layout Sizing and Coordinates mapping
     let pX = 80;
-    let pY = 148;
+    const pY = 148;
     const pW = 260;
     const pH = 330;
 
@@ -836,11 +729,6 @@ export function drawCardToCanvas(
       pX = w - 80 - pW; // 1086 - 80 - 260 = 746 px
       textStartX = 80;
       textWidthLimit = 590;
-    } else if (layout === 'top-photo') {
-      pX = 80;
-      pY = 138;
-      textStartX = 390;
-      textWidthLimit = 610;
     }
 
     // 6. Draw Solid Frame Border accents
@@ -855,17 +743,11 @@ export function drawCardToCanvas(
 
     // 7. Draw School Header Section
     ctx.save();
-    let schoolHeaderX = textStartX;
-    if (badgeIcon !== 'none') {
-      drawVectorBadge(ctx, textStartX, 62, 50, badgeIcon, secondaryColor);
-      schoolHeaderX += 65;
-    }
-
     // Draw school name
     ctx.fillStyle = primaryColor;
     ctx.textAlign = 'left';
     const headerRight = customTitle ? w - 255 : w - 60;
-    fillFittedText(ctx, schoolName.trim().toUpperCase(), schoolHeaderX, 86, headerRight - schoolHeaderX, 24,
+    fillFittedText(ctx, schoolName.trim().toUpperCase(), textStartX, 86, headerRight - textStartX, 24,
       (s) => `bold ${s}px ${fontFam}`, 12);
 
     // Draw division line
