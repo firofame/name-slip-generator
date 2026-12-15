@@ -29,7 +29,9 @@ export default function App() {
   const [exportFormat, setExportFormat] = useState<'png' | 'jpeg'>('png');
   const [exportComplete, setExportComplete] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [printCopies, setPrintCopies] = useState(1);
+  // Raw field text, so the field can be cleared while typing a new number
+  const [printCopiesText, setPrintCopiesText] = useState('1');
+  const printCopies = Math.max(1, Math.min(100, Math.floor(Number(printCopiesText)) || 1));
   const [printImageUrl, setPrintImageUrl] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fontsVersion = useCanvasFonts();
@@ -42,15 +44,21 @@ export default function App() {
       return;
     }
 
+    let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = state.photoUrl;
     img.onload = () => {
-      setUserImage(img);
+      // Ignore a load that finishes after the photo was replaced or reset
+      if (!cancelled) setUserImage(img);
     };
     img.onerror = () => {
+      if (cancelled) return;
       console.error("Failed to load source image into HTMLImageElement");
       setUserImage(null);
+    };
+    return () => {
+      cancelled = true;
     };
   }, [state.photoUrl]);
 
@@ -300,14 +308,15 @@ export default function App() {
                   type="number"
                   min={1}
                   max={100}
-                  value={printCopies}
-                  onChange={(e) => setPrintCopies(Math.max(1, Math.min(100, Math.floor(Number(e.target.value)) || 1)))}
+                  value={printCopiesText}
+                  onChange={(e) => setPrintCopiesText(e.target.value)}
+                  onBlur={() => setPrintCopiesText(String(printCopies))}
                   className="w-28 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-hidden focus:border-sky-500"
                 />
               </div>
               <button
                 type="button"
-                onClick={() => setPrintCopies(perPage)}
+                onClick={() => setPrintCopiesText(String(perPage))}
                 className="py-2 px-3 rounded-lg text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600"
               >
                 Fill a sheet ({perPage})
